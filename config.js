@@ -9,5 +9,5 @@
    ========================================================================= */
 window.APP_CONFIG = {
   // Example: 'https://script.google.com/macros/s/AKfycb.../exec'
-  API_URL: 'https://script.google.com/macros/s/AKfycbw852lmfak1puHybpoNqNONLp8X1M8hwe9XYJ4o9dY/exec'
+  API_URL: 'https://script.google.com/macros/s/AKfycbyoI2MOdIU2kMR2GoJL5lZojsfqQ_NKShVJbQJIbglGM3vnDn6nGkKwX7LxRrFHUx1t/exec'
 };
