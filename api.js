@@ -398,7 +398,7 @@
       var prev = cacheGet('pos', { poNo: poNo }) || {};
       var deliveryBy = '', grandTotalText = '', source = '';
       if (tds.length >= 9) {
-        deliveryBy = cellText(tr, 5); grandTotalText = cellText(tr, 6); source = cellText(tr, 8);
+        deliveryBy = cellText(tr, 5); grandTotalText = cellText(tr, 6); source = cellText(tr, 8).replace(/(\s+(edit|delete))+\s*$/i, '').trim();
       } else {
         grandTotalText = cellText(tr, 5);
       }
@@ -416,7 +416,7 @@
   function scrInvoices() {
     return Array.from(document.querySelectorAll('#received-inv-tbody tr')).map(function (tr) {
       var invNo = cellText(tr, 2);
-      var pdfName = cellText(tr, 8);
+      var pdfName = cellText(tr, 8).replace(/(\s+(edit|delete))+\s*$/i, '').trim();
       var prev = cacheGet('invoices', { invNo: invNo }) || {};
       return {
         grnNo: cellText(tr, 1), invNo: invNo, recvDate: tr.dataset.date || cellText(tr, 3),
@@ -428,7 +428,8 @@
         pdfName: pdfName,
         pdfFileId: prev.pdfFileId || pdfIdByName[pdfName] || '',
         eway: prev.eway || '', taxable: prev.taxable || '', gstAmt: prev.gstAmt || '',
-        status: tr.dataset.status || ''
+        status: tr.dataset.status || '',
+        itemsJson: tr.dataset.itemsJson || prev.itemsJson || ''
       };
     }).filter(function (r) { return r.invNo; });
   }
@@ -443,7 +444,9 @@
         pdcNo: cellText(tr, 6), pdcVal: parseNum(cellText(tr, 7)),
         balanceText: cellText(tr, 8), balanceNum: parseNum(cellText(tr, 8)),
         dueDate: tr.dataset.due || prev.dueDate || '', aging: tr.dataset.aging || cellText(tr, 9),
-        status: tr.dataset.status || cellText(tr, 10)
+        status: tr.dataset.status || cellText(tr, 10),
+        amountPaid: parseNum(tr.dataset.paid || '') || prev.amountPaid || 0,
+        payDate: tr.dataset.paydate || prev.payDate || ''
       };
     }).filter(function (r) { return r.invoiceLabel; });
   }
@@ -602,7 +605,7 @@
         '<td class="border-r border-outline-variant px-3 py-2 text-body-sm text-on-surface-variant tabular-nums whitespace-nowrap"><span data-design-text-token="body-sm">' + esc(r.deliveryBy) + '</span></td>' +
         '<td class="border-r border-outline-variant px-3 py-2 font-mono text-mono-sm text-on-surface text-right tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">' + esc(r.grandTotalText) + '</span></td>' +
         '<td class="border-r border-outline-variant px-3 py-2 whitespace-nowrap"><span class="inline-block text-label-sm bg-surface-container border border-outline-variant ' + statusCls + ' px-2 py-0.5 rounded" data-design-text-token="label-sm">' + esc(r.status) + '</span></td>' +
-        '<td class="px-3 py-2 text-body-sm text-on-surface-variant whitespace-nowrap"><span data-design-text-token="body-sm">' + esc(r.source) + '</span></td></tr>';
+        '<td class="px-3 py-2 text-body-sm text-on-surface-variant whitespace-nowrap"><span data-design-text-token="body-sm">' + esc(String(r.source || '').replace(/(\s+(edit|delete))+\s*$/i, '').trim()) + '</span></td></tr>';
     }).join('');
   }
   function renderInvoices(records) {
@@ -611,7 +614,7 @@
       var qc = r.qcStatus === 'Pass'
         ? '<span class="inline-block text-label-sm bg-primary-container text-on-primary-container px-2 py-0.5 rounded" data-design-text-token="label-sm">Pass</span>'
         : '<span class="inline-block text-label-sm bg-surface-container border border-outline-variant text-error px-2 py-0.5 rounded" data-design-text-token="label-sm">' + esc(r.qcStatus || 'QC Hold') + '</span>';
-      var pdfLabel = r.pdfName || 'Pending PDF';
+      var pdfLabel = String(r.pdfName || '').replace(/(\s+(edit|delete))+\s*$/i, '').trim() || 'Pending PDF';
       var pdfCell = r.pdfFileId
         ? '<button type="button" data-pdf-file-id="' + esc(r.pdfFileId) + '" class="underline hover:opacity-80" title="Download from Google Drive">' + esc(pdfLabel) + '</button>'
         : '<span data-design-text-token="label-sm">' + esc(pdfLabel) + '</span>';
@@ -636,7 +639,7 @@
       var statusBadge = r.status === 'Overdue'
         ? 'bg-surface-container border border-error text-error'
         : 'bg-surface-container border border-outline-variant text-on-surface-variant';
-      return '<tr data-status="' + esc(r.status) + '" data-vendor="' + esc(r.vendor) + '" data-aging="' + esc(r.aging) + '" data-due="' + esc(r.dueDate) + '" class="' + rowAlt(i, 'border-b border-outline-variant hover:bg-surface-container/60') + '">' +
+      return '<tr data-status="' + esc(r.status) + '" data-vendor="' + esc(r.vendor) + '" data-aging="' + esc(r.aging) + '" data-due="' + esc(r.dueDate) + '" data-paid="' + esc(r.amountPaid || '') + '" data-paydate="' + esc(r.payDate || '') + '" class="' + rowAlt(i, 'border-b border-outline-variant hover:bg-surface-container/60') + '">' +
         '<td class="border-r border-outline-variant bg-surface-container px-2 py-2 font-mono text-label-sm text-on-surface-variant text-center tabular-nums"><span data-design-text-token="label-sm">' + (i + 1) + '</span></td>' +
         '<td class="border-r border-outline-variant px-3 py-2 font-mono text-mono-sm text-primary whitespace-nowrap cursor-pointer" title="Click to view payment details"><span data-design-text-token="mono-sm">' + esc(r.invoiceLabel) + '</span></td>' +
         '<td class="border-r border-outline-variant px-3 py-2 text-body-sm text-on-surface whitespace-nowrap"><span data-design-text-token="body-sm">' + esc(r.vendor) + '</span></td>' +
@@ -669,8 +672,8 @@
     }).join('');
   }
   function editBtns(editFn, deleteFn, label) {
-    return '<button type="button" onclick="' + editFn + '(this)" aria-label="Edit ' + label + '" class="text-primary p-1 rounded hover:bg-surface-container-high"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">edit</span></button>' +
-      '<button type="button" onclick="' + deleteFn + '(this)" aria-label="Delete ' + label + '" class="text-error p-1 rounded hover:bg-surface-container-high"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">delete</span></button>';
+    return '<button type="button" onclick="' + editFn + '(this)" aria-label="Edit ' + label + '" class="text-primary p-1 rounded hover:bg-surface-container-high"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>' +
+      '<button type="button" onclick="' + deleteFn + '(this)" aria-label="Delete ' + label + '" class="text-error p-1 rounded hover:bg-surface-container-high"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>';
   }
   function renderProjects(records) {
     var list = $('projects-list'); if (!list) return;
@@ -733,10 +736,11 @@
         '<td class="border-r border-outline-variant px-3 py-2 font-mono text-mono-sm text-on-surface-variant whitespace-nowrap"><span data-design-text-token="mono-sm">••••••••</span></td>' +
         '<td class="border-r border-outline-variant px-3 py-2 font-mono text-mono-sm text-on-surface whitespace-nowrap"><span data-design-text-token="mono-sm">' + esc(u.contact) + '</span></td>' +
         '<td class="border-r border-outline-variant px-3 py-2 whitespace-nowrap">' + badge + '</td>' +
-        '<td class="px-3 py-2 text-right whitespace-nowrap"><button type="button" onclick="editAdminUser(this)" class="text-primary p-1 rounded hover:bg-surface-container-high" aria-label="Edit ' + esc(u.name) + '"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">edit</span></button></td></tr>';
+        '<td class="px-3 py-2 text-right whitespace-nowrap"><button type="button" onclick="editAdminUser(this)" class="text-primary p-1 rounded hover:bg-surface-container-high" aria-label="Edit ' + esc(u.name) + '"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button></td></tr>';
     }).join('');
     // Keep Admin -> Permissions roles in sync with the roles in Users.
     safeCall('refreshPermissionsRoleDropdown');
+    safeCall('refreshUserFilterDropdowns');
   }
   function renderAudit(records) {
     var tb = $('audit-logs-tbody'); if (!tb) return;
@@ -785,7 +789,59 @@
     });
     var pendingPos = pos.filter(function (r) { return r.status === 'Pending PO'; });
     var qcInv = invs.filter(function (r) { return r.qcStatus && r.qcStatus !== 'Pass'; });
-    var overdue = pays.filter(function (r) { return r.status === 'Overdue'; });
+    // Issued POs awaiting invoice/delivery belong in Invoice Received inbox.
+    var invPendingPos = pos.filter(function (r) {
+      return r.status === 'Pending Delivery' || r.status === 'Partially Delivered';
+    });
+    var invSeen = {};
+    var invInboxRows = [];
+    invPendingPos.forEach(function (r) {
+      invInboxRows.push({ kind: 'po', poNo: r.poNo, vendor: r.vendor, status: r.status, amount: r.grandTotalText || '', deliveryBy: r.deliveryBy || '' });
+      invSeen[String(r.poNo).trim()] = 1;
+    });
+    qcInv.forEach(function (r) {
+      invInboxRows.push({ kind: 'inv', grnNo: r.grnNo, invNo: r.invNo, vendor: r.vendor, qcStatus: r.qcStatus, amount: r.totalAmt || '' });
+    });
+    var payByLabel = {};
+    pays.forEach(function (r) { payByLabel[String(r.invoiceLabel || '').trim()] = r; });
+    var _invLabelsSeen = {};
+    var paymentPending = invs.map(function (r) {
+      var label = String(r.invNo || '').trim();
+      if (!label) return null;
+      _invLabelsSeen[label] = 1;
+      var pay = payByLabel[label] || null;
+      var invTotal = parseNum(r.totalNum || r.totalAmt || (pay ? pay.invoiceTotal : 0));
+      var bal = invTotal;
+      if (pay) {
+        bal = parseNum(pay.balanceNum);
+        if (!bal && !(pay.balanceNum === 0 || pay.balanceNum === '0')) {
+          bal = Math.max(0, invTotal - (parseNum(pay.advance) + parseNum(pay.creditNote) + parseNum(pay.debitNote) + parseNum(pay.pdcVal) + parseNum(pay.amountPaid)));
+        }
+      }
+      if (!(bal > 0)) return null;
+      if (pay && pay.status === 'Paid') return null;
+      var due = pay ? (pay.dueDate || '') : '';
+      var dueTs = null;
+      try { dueTs = due && typeof parseDmy === 'function' ? parseDmy(due) : null; } catch (e) {}
+      var _now = new Date(); _now.setHours(0, 0, 0, 0);
+      var isOver = !!((pay && pay.status === 'Overdue') || (dueTs && dueTs < _now.getTime()));
+      var agingText = (pay && pay.aging) || '';
+      if (!agingText && dueTs) {
+        var _days = Math.round((_now.getTime() - dueTs) / 86400000);
+        agingText = _days > 0 ? (_days + ' days overdue') : (_days === 0 ? 'Due today' : ((-_days) + ' days left'));
+      }
+      var statusText = isOver ? 'Overdue' : ((pay && pay.status) ? pay.status : 'Pending');
+      if (r.qcStatus && r.qcStatus !== 'Pass') statusText = 'On Hold (QC)';
+      return { invoiceLabel: label, vendor: (pay && pay.vendor) || r.vendor || '', aging: agingText, balanceNum: bal, status: statusText, _over: isOver ? 1 : 0, _due: due };
+    }).filter(Boolean);
+    pays.forEach(function (r) {
+      var label = String(r.invoiceLabel || '').trim();
+      if (!label || _invLabelsSeen[label]) return;
+      var bal = parseNum(r.balanceNum);
+      if (bal > 0 && r.status !== 'Paid') paymentPending.push({ invoiceLabel: label, vendor: r.vendor || '', aging: r.aging || '', balanceNum: bal, status: r.status === 'Overdue' ? 'Overdue' : (r.status || 'Pending'), _over: r.status === 'Overdue' ? 1 : 0, _due: r.dueDate || '' });
+    });
+    paymentPending.sort(function (a, b) { return (b._over - a._over) || String(a._due || '').localeCompare(String(b._due || '')); });
+    var overdue = paymentPending;
     var enqPending = enqs.filter(function (r) {
       var ref = String(r.prRef || r.prNo || '').trim();
       var prPart = ref.split(' · ')[0].trim();
@@ -824,10 +880,17 @@
         actionBtn('Open PO →', "openPendingPoEntry('" + esc(r.poNo) + "')"));
     }).join('');
     t = $('inbox-tbl-inv') && $('inbox-tbl-inv').querySelector('tbody');
-    if (t) t.innerHTML = qcInv.map(function (r, i) {
-      return inboxRow(idxCell(i) + monoCell(r.grnNo + ' · ' + r.invNo, true) + textCell(r.vendor) +
-        '<td class="border-r border-outline-variant px-2.5 py-1.5 text-body-sm text-error whitespace-nowrap"><span data-design-text-token="body-sm">—</span></td>' +
-        '<td class="border-r border-outline-variant px-2.5 py-1.5 font-mono text-mono-sm text-on-surface text-right tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">' + esc(r.totalAmt) + '</span></td>' +
+    if (t) t.innerHTML = invInboxRows.map(function (r, i) {
+      if (r.kind === 'po') {
+        return inboxRow(idxCell(i) + monoCell(r.poNo + ' · Awaiting Invoice', true) + textCell(r.vendor) +
+          '<td class="border-r border-outline-variant px-2.5 py-1.5 text-body-sm text-on-surface-variant whitespace-nowrap"><span data-design-text-token="body-sm">' + esc(r.status) + (r.deliveryBy ? ' · ' + r.deliveryBy : '') + '</span></td>' +
+          '<td class="border-r border-outline-variant px-2.5 py-1.5 font-mono text-mono-sm text-on-surface text-right tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">' + esc(r.amount) + '</span></td>' +
+          '<td class="border-r border-outline-variant px-2.5 py-1.5 whitespace-nowrap"><span class="text-label-sm text-error" data-design-text-token="label-sm">' + esc(r.status) + '</span></td>',
+          actionBtn('Receive Invoice →', "openInvoiceForPo('" + esc(r.poNo) + "')"));
+      }
+      return inboxRow(idxCell(i) + monoCell((r.grnNo ? r.grnNo + ' · ' : '') + r.invNo, true) + textCell(r.vendor) +
+        '<td class="border-r border-outline-variant px-2.5 py-1.5 text-body-sm text-error whitespace-nowrap"><span data-design-text-token="body-sm">QC Variance</span></td>' +
+        '<td class="border-r border-outline-variant px-2.5 py-1.5 font-mono text-mono-sm text-on-surface text-right tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">' + esc(r.amount) + '</span></td>' +
         '<td class="border-r border-outline-variant px-2.5 py-1.5 whitespace-nowrap"><span class="text-label-sm text-error" data-design-text-token="label-sm">' + esc(r.qcStatus) + '</span></td>',
         actionBtn('Review QC →', "switchModule('inv')"));
     }).join('');
@@ -837,10 +900,10 @@
         '<td class="border-r border-outline-variant px-2.5 py-1.5 text-label-sm text-error whitespace-nowrap"><span data-design-text-token="label-sm">' + esc(r.aging) + '</span></td>' +
         '<td class="border-r border-outline-variant px-2.5 py-1.5 font-mono text-mono-sm text-error text-right tabular-nums whitespace-nowrap"><span data-design-text-token="mono-sm">' + esc(r.balanceText || fmtInr(r.balanceNum)) + '</span></td>' +
         '<td class="border-r border-outline-variant px-2.5 py-1.5 whitespace-nowrap"><span class="text-label-sm text-error" data-design-text-token="label-sm">' + esc(r.status) + '</span></td>',
-        actionBtn('Settle Payment →', "switchModule('pay')"));
+        actionBtn('Settle Payment →', "openPaymentForInvoice('" + esc(r.invoiceLabel) + "')"));
     }).join('');
 
-    var counts = [openPrs.length, enqPending.length, pendingPos.length, qcInv.length, overdue.length];
+    var counts = [openPrs.length, enqPending.length, pendingPos.length, invInboxRows.length, overdue.length];
     document.querySelectorAll('.inbox-cat-section .inbox-cat-badge').forEach(function (b, i) {
       if (counts[i] !== undefined) b.textContent = counts[i] + ' pending';
     });
@@ -971,6 +1034,9 @@
         Object.keys(s.permissions).forEach(function (k) { rolePermissionsStore[k] = s.permissions[k]; });
         safeCall('refreshPermissionsRoleDropdown');
         safeCall('loadRolePermissions', $('perms-role-select') ? $('perms-role-select').value : 'APPROVER');
+        // Saved permissions load AFTER the initial login apply (which used
+        // code defaults) — re-apply so nav/buttons reflect the saved matrix.
+        safeCall('applyRolePermissions', (typeof activeRoleKey !== 'undefined' ? activeRoleKey : undefined));
       }
       if (s.receipt && typeof receiptSettingsStore !== 'undefined') {
         Object.keys(s.receipt).forEach(function (sec) {
@@ -1061,32 +1127,14 @@
       .some(function (k) { return (data[k] || []).length > 0; });
   }
   function seedFromCurrentDom() {
-    // First admin sign-in against an empty database: upload the demo rows
-    // already on screen so you start from your existing design data.
-    // (Delete demo rows anytime in the portal / Sheets.)
-    return syncCollection('projects', scrProjects())
-      .then(function () { return syncCollection('locations', scrLocations()); })
-      .then(function () { return syncCollection('materials', scrMaterials()); })
-      .then(function () { return syncCollection('vendors', scrVendors()); })
-      .then(function () { return syncCollection('prs', scrPRs()); })
-      .then(function () { return syncCollection('pos', scrPOs()); })
-      .then(function () { return syncCollection('invoices', scrInvoices()); })
-      .then(function () { return syncCollection('payments', scrPayments()); })
-      .then(function () { return syncCollection('pdcs', scrPDCs()); })
-      .then(function () {
-        // IMPORTANT: the setup admin (created by setupPortal) exists in Sheets
-        // but NOT in the demo table on screen. Merge existing server users in,
-        // otherwise the diff would wrongly DELETE the admin account.
-        var domUsers = scrUsers();
-        var known = {};
-        domUsers.forEach(function (u) { known[String(u.username).toLowerCase()] = 1; });
-        cacheRecords('users').forEach(function (u) {
-          if (u.username && !known[String(u.username).toLowerCase()]) {
-            domUsers.push(Object.assign({}, u, { password: '' }));
-          }
-        });
-        return syncCollection('users', domUsers);
-      })
+    // Empty database: do NOT copy any on-screen/demo rows into Sheets.
+    // Only persist the signed-in admin account (already on the server) and
+    // the default settings stores, so the portal starts clean with zero
+    // records. Masters/transactions are entered by the user after login.
+    var serverUsers = cacheRecords('users').map(function (u) {
+      return Object.assign({}, u, { password: '' });
+    });
+    return syncCollection('users', serverUsers)
       .then(function () { return Promise.all([
         setSetting('permissions', cloneStore('rolePermissionsStore')),
         setSetting('roleLabels', cloneStore('roleKeyLabels')),
@@ -1094,9 +1142,9 @@
         setSetting('poNumbering', cloneStore('poNumberingState')),
         setSetting('prNumbering', cloneStore('prProjectSiteNumberingStore')),
         setSetting('qcTolerance', safeGet('qcTolerancePct')),
-        setSetting('seeded', { at: new Date().toISOString(), by: session.user.username, source: 'initial-dom-seed' })
+        setSetting('seeded', { at: new Date().toISOString(), by: session.user.username, source: 'empty-start' })
       ]); })
-      .then(function () { toast('Demo data copied to Google Sheets. Change demo passwords in Admin → Users.'); });
+      .then(function () { toast('Connected to Google Sheets — portal starts empty. Enter Masters first.'); });
   }
   function safeGet(name) { try { return eval(name); } catch (e) { return undefined; } }
   function cloneStore(name) {
@@ -1521,7 +1569,7 @@
           if (locSel && locSel.selectedOptions && locSel.selectedOptions[0]) locLabel = locSel.selectedOptions[0].textContent.trim();
           var qc = 'Pass';
           document.querySelectorAll('#grn-cat-totals-body .cat-qc-badge').forEach(function (b) {
-            if (/^-\s*[\d.]+\s*QC/.test(b.textContent.trim())) qc = 'QC Hold';
+            if (/^Short\s/.test(b.textContent.trim()) || /^-\s*[\d.]+\s*QC/.test(b.textContent.trim())) qc = 'QC Hold';
           });
           var catReceivedByCat = {};
           Array.from(document.querySelectorAll('#grn-cat-totals-body tr')).forEach(function (tr) {
@@ -1620,14 +1668,25 @@
           var sel = $('pay-invoice-select');
           var label = (sel && sel.value && sel.selectedIndex >= 0) ? sel.options[sel.selectedIndex].text.split(' · ')[0].trim() : '';
           if (!label) return null;
-          var invRec = cacheGet('invoices', { invNo: label }) || {};
+          var optVendor = (sel && sel.selectedIndex >= 0) ? sel.options[sel.selectedIndex].text.split(' · ').slice(1).join(' · ').trim() : '';
+          var invRec = (cacheRecords('invoices').filter(function (r) { return String(r.invNo || '').trim() === label && (!optVendor || String(r.vendor || '').trim() === optVendor); })[0]) || cacheGet('invoices', { invNo: label }) || {};
+          if (invRec.qcStatus && invRec.qcStatus !== 'Pass') {
+            toast('Invoice is on QC Hold — payment cannot be saved yet.', true);
+            return null;
+          }
+          var _invTot = parseNum($('pay-inv-total') ? $('pay-inv-total').value : 0);
+          var _adjSum = parseNum($('pay-advance') ? $('pay-advance').value : 0) + parseNum($('pay-credit') ? $('pay-credit').value : 0) + parseNum($('pay-debit') ? $('pay-debit').value : 0) + parseNum($('pay-pdc-val') ? $('pay-pdc-val').value : 0) + parseNum($('pay-amount-paid') ? $('pay-amount-paid').value : 0);
+          if (_invTot > 0 && _adjSum > _invTot + 0.01) {
+            toast('Advance + Credit + Debit + PDC + Amount Paid cannot exceed the invoice total.', true);
+            return null;
+          }
           var balanceText = $('pay-balance') ? $('pay-balance').value : '';
           var status = $('pay-status') ? $('pay-status').value : '';
           var pdcNo = $('pay-pdc-no') ? $('pay-pdc-no').value.trim() : '';
           var pdcVal = $('pay-pdc-val') ? parseNum($('pay-pdc-val').value) : 0;
           var record = {
-            invoiceLabel: label, vendor: invRec.vendor || '',
-            invoiceTotal: parseNum($('pay-inv-total') ? $('pay-inv-total').value : 0),
+            invoiceLabel: label, vendor: invRec.vendor || optVendor || '',
+            invoiceTotal: _invTot,
             advance: parseNum($('pay-advance') ? $('pay-advance').value : 0),
             creditNote: parseNum($('pay-credit') ? $('pay-credit').value : 0),
             debitNote: parseNum($('pay-debit') ? $('pay-debit').value : 0),
@@ -1635,21 +1694,26 @@
             balanceText: balanceText, balanceNum: parseNum(balanceText),
             dueDate: $('pay-due-date') ? $('pay-due-date').value : '',
             aging: $('pay-aging') ? $('pay-aging').value : '',
-            status: status
+            status: status,
+            amountPaid: parseNum($('pay-amount-paid') ? $('pay-amount-paid').value : 0),
+            payDate: $('pay-date') ? $('pay-date').value : ''
           };
           var jobs = [upsertOne('payments', record)];
           if (pdcNo) {
+            var prevPdc = cacheGet('pdcs', { pdcNo: pdcNo, invoiceRef: label }) || {};
             jobs.push(upsertOne('pdcs', {
-              pdcNo: pdcNo, invoiceRef: label, vendor: invRec.vendor || '',
+              pdcNo: pdcNo, invoiceRef: label, vendor: invRec.vendor || optVendor || '',
               poRef: invRec.poRef || '', dueDate: record.dueDate,
               amountText: fmtInr(pdcVal), amountNum: pdcVal,
-              status: status === 'Paid' ? 'Cleared' : 'Issued'
+              status: prevPdc.status || 'Issued'
             }));
           }
           return Promise.all(jobs).then(function () {
             window.__portalPayCount = cacheRecords('payments').length;
             renderPayments(cacheRecords('payments'));
             renderPDCs(cacheRecords('pdcs'));
+            safeCall('refreshPaymentInvoiceDropdown');
+            renderInbox();
             afterSync('Payment saved to Google Sheets.');
           });
         }).catch(function (e) { console.warn('[Portal sync] savePaymentRecord', e); });
@@ -1707,7 +1771,16 @@
     });
     wrap('clearReceiptSignUpload', function () {
       pendingReceiptSignFile = null;
-      return syncReceiptSettings().then(function () { afterSync('Receipt settings saved.'); });
+      return Promise.resolve();
+    });
+    wrap('clearReceiptLogoUpload', function () {
+      pendingReceiptLogoFile = null;
+      return Promise.resolve();
+    });
+    wrap('loadReceiptSection', function () {
+      pendingReceiptLogoFile = null;
+      pendingReceiptSignFile = null;
+      return Promise.resolve();
     });
     wrap('saveMasterPoDefaults', function () {
       return setSetting('poNumbering', cloneStore('poNumberingState'))
